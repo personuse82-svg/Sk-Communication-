@@ -19,18 +19,36 @@ export default function FundingScreen({ navigateTo, theme, toggleTheme }: Screen
   return (
     <div className="h-full w-full flex flex-col relative pb-24 text-slate-800 dark:text-white overflow-hidden bg-slate-50 dark:bg-[#050505] transition-colors duration-500">
       
-      {/* Header */}
-      <header className="px-4 py-4 flex items-center justify-between z-10 glass-panel border-b border-slate-200 dark:border-white/5 sticky top-0 shadow-sm dark:shadow-md">
-        <button onClick={() => navigateTo('Dashboard')} className="p-2 -ml-2 text-slate-600 dark:text-white/80 hover:text-slate-900 dark:hover:text-white transition-colors">
-          <ChevronLeft size={24} />
-        </button>
-        <div className="flex flex-col items-center">
-            <span className="font-display font-bold text-lg tracking-wider text-yellow-600 dark:text-yellow-400 text-glow-sm">SAVINGS SYSTEM</span>
-            <span className="text-[10px] uppercase tracking-widest text-green-600 dark:text-green-400 flex items-center gap-1">
-                <ShieldCheck size={10} /> 100% Secure
-            </span>
-        </div>
-        <div className="w-10"></div>
+      {/* Premium Header */}
+      <header className="relative z-20 px-5 py-4 w-full">
+         <motion.div 
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex items-center justify-between glass-panel px-3 py-3 rounded-2xl border border-white/60 dark:border-white/10 shadow-[0_8px_32px_rgba(0,255,255,0.05)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)] relative overflow-hidden bg-gradient-to-br from-white/95 to-white/60 dark:from-[#0a1128]/90 dark:to-[#050505]/60"
+         >
+            {/* Soft background glow */}
+            <div className="absolute inset-0 bg-gradient-to-r from-cyan-400/10 via-yellow-300/5 to-blue-400/10 dark:from-cyan-500/10 dark:via-yellow-500/5 dark:to-blue-500/10 animate-[shimmer_4s_infinite_linear]" />
+            
+            <button 
+                onClick={() => navigateTo('Dashboard')} 
+                className="relative z-10 w-10 h-10 flex items-center justify-center rounded-xl bg-white/70 dark:bg-white/5 border border-white/80 dark:border-white/10 text-slate-700 dark:text-cyan-100 hover:bg-white dark:hover:bg-cyan-900/30 transition-all shadow-sm group hover:scale-105 active:scale-95"
+            >
+              <ChevronLeft size={20} className="group-hover:-translate-x-0.5 transition-transform" />
+            </button>
+            
+            <div className="flex flex-col items-center justify-center relative z-10">
+               <span className="font-display font-black text-[17px] tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-cyan-500 dark:from-cyan-300 dark:to-blue-300 flex items-center gap-2 drop-shadow-sm">
+                 <ShieldCheck size={18} className="text-cyan-500" />
+                 SAVINGS SYSTEM
+               </span>
+               <div className="relative h-[2px] w-16 mt-1 overflow-hidden rounded-full">
+                  <div className="absolute inset-0 bg-slate-200 dark:bg-white/10" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-cyan-400 via-yellow-400 to-blue-400 animate-[shimmer_2s_infinite_linear]" />
+               </div>
+            </div>
+            
+            <div className="w-10"></div>
+         </motion.div>
       </header>
 
       <div className="flex-1 overflow-y-auto custom-scroll">

@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { ScreenProps, Screen } from '../App';
 import { motion, AnimatePresence } from 'motion/react';
-import { ChevronLeft, Upload, Send, HelpCircle, FileText, CheckCircle, Smartphone, Zap, Minus, Plus, Image as ImageIcon, GraduationCap, User, Flame } from 'lucide-react';
+import { ChevronLeft, Upload, Send, HelpCircle, FileText, CheckCircle, Smartphone, Zap, Minus, Plus, Image as ImageIcon, GraduationCap, User, Flame, Star } from 'lucide-react';
+import { useAuth } from '../AuthContext';
+import { submitOrder, uploadFile } from '../firebaseUtils';
+import { processRazorpayPayment } from '../paymentUtils';
 
 const RECHARGE_PLANS = {
   Jio: [149, 199, 239, 299, 349, 399, 479, 533, 666, 719],
@@ -22,17 +25,38 @@ const APPLICATIONS_LIST = [
 ];
 
 export default function ServiceScreen({ serviceId, navigateTo, theme, toggleTheme }: ScreenProps & { serviceId: string; key?: string }) {
+  const { user } = useAuth();
   const [showSuccess, setShowSuccess] = useState(false);
   const [orderTotal, setOrderTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   // Xerox States
   const [xeroxCopies, setXeroxCopies] = useState(1);
   const [xeroxColor, setXeroxColor] = useState('Black and White');
+  const [uploadedFileUrl, setUploadedFileUrl] = useState<string | null>(null);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+      if (!e.target.files || !e.target.files[0] || !user) return;
+      const file = e.target.files[0];
+      setLoading(true);
+      try {
+          const url = await uploadFile(file, `uploads/${user.uid}/${Date.now()}_${file.name}`, setUploadProgress);
+          setUploadedFileUrl(url);
+      } catch (err) {
+          alert('Upload failed');
+      } finally {
+          setLoading(false);
+          setUploadProgress(0);
+      }
+  };
 
   // Recharge States
   const [rechargeType, setRechargeType] = useState<'Mobile' | 'Electricity'>('Mobile');
   const [selectedSim, setSelectedSim] = useState<'Jio' | 'Airtel' | 'BSNL'>('Jio');
   const [selectedPlan, setSelectedPlan] = useState<number | null>(null);
+  const [mobileNumber, setMobileNumber] = useState('');
+  const [consumerId, setConsumerId] = useState('');
 
   // Photo States
   const [photoQuantity, setPhotoQuantity] = useState(6);
@@ -73,13 +97,41 @@ export default function ServiceScreen({ serviceId, navigateTo, theme, toggleThem
       setSubjectCopies(prev => ({ ...prev, [subject]: Math.max(0, prev[subject] + delta) }));
   };
 
-  const handlePayment = (amount: number) => {
-    setOrderTotal(amount);
-    setShowSuccess(true);
-    setTimeout(() => {
-      setShowSuccess(false);
-      navigateTo('Dashboard');
-    }, 2500);
+  const handlePayment = async (amount: number, details: any = {}) => {
+    if (!user) {
+        navigateTo('Login');
+        return;
+    }
+
+    setLoading(true);
+    await processRazorpayPayment(
+        amount, 
+        user, 
+        async (paymentInfo) => {
+            try {
+                await submitOrder(user, {
+                    orderType: serviceId,
+                    totalAmount: amount,
+                    details: details,
+                    paymentId: paymentInfo.razorpay_payment_id || paymentInfo.paymentId
+                });
+                setOrderTotal(amount);
+                setShowSuccess(true);
+                setTimeout(() => {
+                    setShowSuccess(false);
+                    navigateTo('Dashboard');
+                }, 2500);
+            } catch(e) {
+                alert('Failed to place order after payment.');
+            } finally {
+                setLoading(false);
+            }
+        },
+        (err) => {
+            alert('Payment failed');
+            setLoading(false);
+        }
+    );
   };
 
   const renderContent = () => {
@@ -109,13 +161,36 @@ export default function ServiceScreen({ serviceId, navigateTo, theme, toggleThem
         const xeroxTotal = xeroxCopies * (xeroxColor === 'Color Print' ? 10 : 5);
         return (
           <form className="space-y-4 pb-6">
-            <div className="border-2 border-dashed border-slate-300 dark:border-white/20 rounded-2xl p-8 flex flex-col items-center justify-center text-center hover:border-blue-500 dark:hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/10 transition-colors cursor-pointer group">
-              <div className="w-16 h-16 rounded-full bg-blue-100 dark:bg-blue-500/20 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                <Upload className="text-blue-600 dark:text-blue-400" size={32} />
-              </div>
-              <p className="text-sm font-bold text-slate-800 dark:text-white">Upload PDF Document</p>
-              <p className="text-xs text-slate-500 dark:text-white/50 mt-1">Tap to browse files</p>
-            </div>
+            <label className="border-2 border-dashed border-slate-300 dark:border-white/20 rounded-2xl p-8 flex flex-col items-center justify-center text-center hover:border-blue-500 dark:hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/10 transition-colors cursor-pointer group relative overflow-hidden">
+              <input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" className="hidden" onChange={handleFileUpload} />
+              
+              {uploadProgress > 0 && uploadProgress < 100 && (
+                 <div className="absolute inset-0 bg-blue-500/10 flex flex-col items-center justify-center">
+                    <p className="font-bold text-blue-600 dark:text-blue-400 z-10 mb-2">Uploading... {Math.round(uploadProgress)}%</p>
+                    <div className="w-1/2 h-2 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
+                       <div className="h-full bg-blue-500 transition-all duration-300" style={{ width: `${uploadProgress}%` }} />
+                    </div>
+                 </div>
+              )}
+
+              {uploadedFileUrl ? (
+                  <>
+                     <div className="w-16 h-16 rounded-full bg-green-100 dark:bg-green-500/20 flex items-center justify-center mb-3">
+                       <CheckCircle className="text-green-600 dark:text-green-400" size={32} />
+                     </div>
+                     <p className="text-sm font-bold text-slate-800 dark:text-white">Document Ready!</p>
+                     <p className="text-xs text-blue-500 mt-1 hover:underline decoration-blue-500">Change File</p>
+                  </>
+              ) : (
+                  <>
+                     <div className="w-16 h-16 rounded-full bg-blue-100 dark:bg-blue-500/20 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                       <Upload className="text-blue-600 dark:text-blue-400" size={32} />
+                     </div>
+                     <p className="text-sm font-bold text-slate-800 dark:text-white">Upload Document</p>
+                     <p className="text-xs text-slate-500 dark:text-white/50 mt-1">PDF, JPG, PNG, DOC</p>
+                  </>
+              )}
+            </label>
             
             <div className="glass-panel p-4 rounded-2xl space-y-4 border border-slate-200 dark:border-white/10">
                 <div className="space-y-2">
@@ -156,10 +231,11 @@ export default function ServiceScreen({ serviceId, navigateTo, theme, toggleThem
                </div>
                <button 
                  type="button" 
-                 onClick={() => handlePayment(xeroxTotal)}
-                 className="w-full py-4 mt-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 text-white font-bold tracking-widest hover:scale-[1.02] active:scale-95 transition-all text-sm shadow-[0_0_20px_rgba(37,99,235,0.3)]"
+                 disabled={loading || !uploadedFileUrl || (uploadProgress > 0 && uploadProgress < 100)}
+                 onClick={() => handlePayment(xeroxTotal, { copies: xeroxCopies, color: xeroxColor, fileUrl: uploadedFileUrl })}
+                 className="w-full py-4 mt-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 text-white font-bold tracking-widest hover:scale-[1.02] active:scale-95 transition-all text-sm shadow-[0_0_20px_rgba(37,99,235,0.3)] disabled:opacity-50 disabled:active:scale-100 disabled:hover:scale-100"
                >
-                  PAY ₹{xeroxTotal} NOW
+                  {loading ? 'PROCESSING...' : `PAY ₹${xeroxTotal} NOW`}
                </button>
             </div>
           </form>
@@ -186,7 +262,7 @@ export default function ServiceScreen({ serviceId, navigateTo, theme, toggleThem
                <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
                   <div className="glass-panel p-4 outline outline-2 outline-transparent focus-within:outline-blue-500 rounded-2xl transition-all">
                       <label className="text-[10px] font-bold text-slate-500 dark:text-white/50 uppercase tracking-widest pl-2">Mobile Number</label>
-                      <input type="tel" className="w-full bg-transparent text-2xl font-black tracking-widest text-slate-800 dark:text-white px-2 py-2 outline-none" placeholder="00000 00000" />
+                      <input type="tel" value={mobileNumber} onChange={e => setMobileNumber(e.target.value)} className="w-full bg-transparent text-2xl font-black tracking-widest text-slate-800 dark:text-white px-2 py-2 outline-none" placeholder="00000 00000" />
                   </div>
 
                   <div className="grid grid-cols-3 gap-2">
@@ -221,10 +297,11 @@ export default function ServiceScreen({ serviceId, navigateTo, theme, toggleThem
                   {selectedPlan && (
                       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="pt-2">
                           <button 
-                            onClick={() => handlePayment(selectedPlan)}
-                            className="w-full py-4 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 text-white font-bold tracking-widest shadow-[0_0_20px_rgba(59,130,246,0.4)] hover:scale-[1.02] active:scale-95 transition-all text-sm flex justify-between items-center px-6"
+                            disabled={loading || mobileNumber.length < 10}
+                            onClick={() => handlePayment(selectedPlan, { sim: selectedSim, mobileNumber })}
+                            className="w-full py-4 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 text-white font-bold tracking-widest shadow-[0_0_20px_rgba(59,130,246,0.4)] hover:scale-[1.02] active:scale-95 transition-all text-sm flex justify-between items-center px-6 disabled:opacity-50 disabled:active:scale-100 disabled:hover:scale-100"
                           >
-                             <span>PAY FOR {selectedSim}</span>
+                             <span>{loading ? 'PROCESSING...' : `PAY FOR ${selectedSim}`}</span>
                              <span className="text-lg font-black">₹{selectedPlan}</span>
                           </button>
                       </motion.div>
@@ -234,7 +311,7 @@ export default function ServiceScreen({ serviceId, navigateTo, theme, toggleThem
                <motion.div initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
                   <div className="glass-panel p-5 outline outline-2 outline-transparent focus-within:outline-yellow-500 rounded-2xl transition-all space-y-1">
                       <label className="text-[10px] font-bold text-slate-500 dark:text-white/50 uppercase tracking-widest pl-1">Consumer ID / Bill Number</label>
-                      <input type="text" className="w-full bg-transparent text-xl font-bold tracking-wider text-slate-800 dark:text-white py-2 outline-none" placeholder="Enter ID" />
+                      <input type="text" value={consumerId} onChange={e => setConsumerId(e.target.value)} className="w-full bg-transparent text-xl font-bold tracking-wider text-slate-800 dark:text-white py-2 outline-none" placeholder="Enter ID" />
                   </div>
                   
                   <div className="glass-panel p-5 outline outline-2 outline-transparent focus-within:outline-yellow-500 rounded-2xl transition-all space-y-1">
@@ -244,10 +321,11 @@ export default function ServiceScreen({ serviceId, navigateTo, theme, toggleThem
 
                   {selectedPlan && selectedPlan > 0 ? (
                       <button 
-                        onClick={() => handlePayment(selectedPlan)}
-                         className="w-full py-4 mt-4 rounded-xl bg-gradient-to-r from-yellow-500 to-yellow-600 text-slate-900 font-bold tracking-widest shadow-[0_0_20px_rgba(234,179,8,0.4)] hover:scale-[1.02] active:scale-95 transition-all text-sm flex justify-between items-center px-6"
+                        disabled={loading || consumerId.length < 3}
+                        onClick={() => handlePayment(selectedPlan, { consumerId })}
+                         className="w-full py-4 mt-4 rounded-xl bg-gradient-to-r from-yellow-500 to-yellow-600 text-slate-900 font-bold tracking-widest shadow-[0_0_20px_rgba(234,179,8,0.4)] hover:scale-[1.02] active:scale-95 transition-all text-sm flex justify-between items-center px-6 disabled:opacity-50 disabled:active:scale-100 disabled:hover:scale-100"
                       >
-                         <span>PAY ELECTRIC BILL</span>
+                         <span>{loading ? 'PROCESSING...' : 'PAY ELECTRIC BILL'}</span>
                          <span className="text-lg font-black shrink-0">₹{selectedPlan}</span>
                       </button>
                   ) : null}
@@ -266,16 +344,36 @@ export default function ServiceScreen({ serviceId, navigateTo, theme, toggleThem
 
         return (
            <form className="space-y-5 pb-6">
-            <div className="relative group cursor-pointer">
-               <div className="absolute inset-0 bg-gradient-to-r from-purple-500/20 to-pink-500/20 rounded-2xl blur-xl group-hover:blur-2xl transition-all opacity-50" />
-               <div className="relative border-2 border-dashed border-purple-300 dark:border-purple-500/50 rounded-2xl h-44 flex flex-col items-center justify-center text-center hover:border-purple-500 transition-colors bg-white/50 dark:bg-purple-900/20 backdrop-blur-sm">
-                 <div className="w-16 h-16 rounded-full bg-purple-100 dark:bg-purple-500/30 flex items-center justify-center mb-3 group-hover:scale-110 group-hover:-translate-y-1 transition-transform animate-[pulse_3s_ease-in-out_infinite]">
-                    <Upload className="text-purple-600 dark:text-purple-400" size={30} />
-                 </div>
-                 <p className="text-sm font-bold text-slate-800 dark:text-white">Upload Your Photo</p>
-                 <p className="text-xs text-slate-500 dark:text-white/50 mt-1">High quality preview</p>
-               </div>
-            </div>
+            <label className="relative group cursor-pointer block border-2 border-dashed border-purple-300 dark:border-purple-500/50 rounded-2xl h-44 hover:border-purple-500 transition-colors bg-white/50 dark:bg-purple-900/20 backdrop-blur-sm overflow-hidden">
+               <input type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
+               <div className="absolute inset-0 bg-gradient-to-r from-purple-500/20 to-pink-500/20 rounded-2xl blur-xl group-hover:blur-2xl transition-all opacity-50 pointer-events-none" />
+               
+               {uploadProgress > 0 && uploadProgress < 100 && (
+                  <div className="absolute inset-0 bg-purple-500/10 flex flex-col items-center justify-center z-20">
+                     <p className="font-bold text-purple-600 dark:text-purple-400 z-10 mb-2">Uploading... {Math.round(uploadProgress)}%</p>
+                     <div className="w-1/2 h-2 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
+                        <div className="h-full bg-purple-500 transition-all duration-300" style={{ width: `${uploadProgress}%` }} />
+                     </div>
+                  </div>
+               )}
+
+               {uploadedFileUrl ? (
+                   <div className="absolute inset-0 flex flex-col items-center justify-center z-10">
+                     <div className="w-16 h-16 rounded-full bg-green-100 dark:bg-green-500/20 flex items-center justify-center mb-3">
+                       <CheckCircle className="text-green-600 dark:text-green-400" size={32} />
+                     </div>
+                     <p className="text-sm font-bold text-slate-800 dark:text-white">Photo Ready!</p>
+                   </div>
+               ) : (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center z-10">
+                     <div className="w-16 h-16 rounded-full bg-purple-100 dark:bg-purple-500/30 flex items-center justify-center mb-3 group-hover:scale-110 group-hover:-translate-y-1 transition-transform animate-[pulse_3s_ease-in-out_infinite]">
+                        <Upload className="text-purple-600 dark:text-purple-400" size={30} />
+                     </div>
+                     <p className="text-sm font-bold text-slate-800 dark:text-white">Upload Your Photo</p>
+                     <p className="text-xs text-slate-500 dark:text-white/50 mt-1">High quality preview</p>
+                  </div>
+               )}
+            </label>
 
             <div className="glass-panel p-5 rounded-2xl space-y-5 border border-slate-200 dark:border-white/10 shadow-sm dark:shadow-md">
                 <div className="space-y-2">
@@ -325,16 +423,18 @@ export default function ServiceScreen({ serviceId, navigateTo, theme, toggleThem
                </div>
                <button 
                  type="button" 
-                 onClick={() => handlePayment(finalPhotoPrice)}
-                 className="w-full py-4 mt-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 text-white font-bold tracking-widest hover:scale-[1.02] active:scale-95 transition-all text-sm shadow-[0_0_20px_rgba(168,85,247,0.4)]"
+                 disabled={loading || !uploadedFileUrl || (uploadProgress > 0 && uploadProgress < 100)}
+                 onClick={() => handlePayment(finalPhotoPrice, { quantity: photoQuantity, delivery: photoDelivery, photoUrl: uploadedFileUrl })}
+                 className="w-full py-4 mt-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 text-white font-bold tracking-widest hover:scale-[1.02] active:scale-95 transition-all text-sm shadow-[0_0_20px_rgba(168,85,247,0.4)] disabled:opacity-50 disabled:active:scale-100 disabled:hover:scale-100"
                >
-                  PAY ₹{finalPhotoPrice} NOW
+                  {loading ? 'PROCESSING...' : `PAY ₹${finalPhotoPrice} NOW`}
                </button>
             </div>
           </form>
         );
       case 'Projects':
-        const totalCopies = Object.values(subjectCopies).reduce((a, b) => a + b, 0);
+        const copyValues = Object.values(subjectCopies) as number[];
+        const totalCopies: number = copyValues.reduce((a, b) => a + b, 0);
         const copyPrice = projectDelivery === 'Store Pickup' ? 15 : 20;
         const projectTotal = totalCopies * copyPrice;
 
@@ -427,7 +527,7 @@ export default function ServiceScreen({ serviceId, navigateTo, theme, toggleThem
                  </h4>
                  <div className="grid grid-cols-2 gap-3 overflow-y-auto pr-1 pb-2">
                      {[1,2,3,4,5,6,7,8,9,10,11,12].map(num => {
-                         const imageUrl = uploadedTemplates[num] || `/School Project Template ${num}.png`;
+                         const imageUrl = uploadedTemplates[num] || `https://picsum.photos/seed/school${num}/400/560`;
                          return (
                          <div key={num} className="relative group">
                              <button 
@@ -486,8 +586,10 @@ export default function ServiceScreen({ serviceId, navigateTo, theme, toggleThem
                     <span className="text-2xl font-black text-red-600 dark:text-red-400">₹{projectTotal}</span>
                  </div>
 
-                 <button type="button" onClick={() => handlePayment(projectTotal)} disabled={totalCopies === 0 || !projectTemplate} className="w-full py-4 mt-2 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 text-white font-bold tracking-widest text-sm shadow-[0_0_20px_rgba(239,68,68,0.4)] hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50 disabled:active:scale-100 disabled:hover:scale-100 relative overflow-hidden group">
-                     {totalCopies > 0 && projectTemplate ? (
+                 <button type="button" onClick={() => handlePayment(projectTotal, { projectData, subjectCopies, projectTemplate, projectDelivery, uploadedTemplates })} disabled={loading || totalCopies === 0 || !projectTemplate} className="w-full py-4 mt-2 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 text-white font-bold tracking-widest text-sm shadow-[0_0_20px_rgba(239,68,68,0.4)] hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50 disabled:active:scale-100 disabled:hover:scale-100 relative overflow-hidden group">
+                     {loading ? (
+                         <span className="relative z-10 text-white">PROCESSING...</span>
+                     ) : totalCopies > 0 && projectTemplate ? (
                         <>
                            <div className="absolute inset-0 bg-white/20 -translate-x-[150%] group-hover:translate-x-[150%] transition-transform duration-700 skew-x-12" />
                            <span className="relative z-10 text-white">PAY ₹{projectTotal} NOW</span>
@@ -545,8 +647,8 @@ export default function ServiceScreen({ serviceId, navigateTo, theme, toggleThem
                   <p className="text-slate-600 dark:text-white/70 text-sm leading-relaxed relative z-10">Gas booking and delivery is active. Book your cylinder today for home delivery within 24 hours.</p>
               </div>
 
-              <button onClick={() => handlePayment(1050)} className="w-[90%] py-4 rounded-2xl bg-gradient-to-r from-orange-500 via-red-500 to-orange-500 bg-[length:200%_auto] text-white font-black uppercase tracking-widest text-sm shadow-[0_10px_30px_rgba(249,115,22,0.4)] transition-all hover:scale-[1.02] active:scale-95 animate-[gradient-shift_3s_linear_infinite]">
-                  BOOK CYLINDER (₹1050)
+              <button disabled={loading} onClick={() => handlePayment(1050, { service: 'Gas' })} className="w-[90%] py-4 rounded-2xl bg-gradient-to-r from-orange-500 via-red-500 to-orange-500 bg-[length:200%_auto] text-white font-black uppercase tracking-widest text-sm shadow-[0_10px_30px_rgba(249,115,22,0.4)] transition-all hover:scale-[1.02] active:scale-95 animate-[gradient-shift_3s_linear_infinite] disabled:opacity-50 disabled:animate-none">
+                  {loading ? 'PROCESSING...' : 'BOOK CYLINDER (₹1050)'}
               </button>
           </div>
         );
@@ -578,16 +680,45 @@ export default function ServiceScreen({ serviceId, navigateTo, theme, toggleThem
   return (
     <div className="h-full w-full flex flex-col relative pb-24 text-slate-800 dark:text-white overflow-hidden bg-slate-50 dark:bg-[#050505] transition-colors duration-500">
       
-      {/* Header */}
-      <header className="px-4 py-4 flex items-center justify-between z-10 glass-panel border-b border-slate-200 dark:border-white/5 sticky top-0 shadow-sm dark:shadow-md">
-        <button onClick={() => navigateTo('Dashboard')} className="p-2 -ml-2 text-slate-600 dark:text-white/80 hover:text-slate-900 dark:hover:text-white transition-colors">
-          <ChevronLeft size={24} />
-        </button>
-        <span className="font-display font-medium text-lg tracking-wider text-glow-sm uppercase text-slate-800 dark:text-white">{serviceId}</span>
-        <div className="w-10"></div>
+      {/* Premium Header */}
+      <header className="relative z-20 px-5 py-4 w-full">
+         <motion.div 
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex items-center justify-between glass-panel px-3 py-3 rounded-2xl border border-white/60 dark:border-white/10 shadow-[0_8px_32px_rgba(0,255,255,0.05)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)] relative overflow-hidden bg-gradient-to-br from-white/95 to-white/60 dark:from-[#0a1128]/90 dark:to-[#050505]/60"
+         >
+            {/* Soft background glow (Cyan/Yellow/Blue) */}
+            <div className="absolute inset-0 bg-gradient-to-r from-cyan-400/10 via-yellow-300/5 to-blue-400/10 dark:from-cyan-500/10 dark:via-yellow-500/5 dark:to-blue-500/10 animate-[shimmer_4s_infinite_linear]" />
+            
+            <button 
+                onClick={() => navigateTo('Dashboard')} 
+                className="relative z-10 w-10 h-10 flex items-center justify-center rounded-xl bg-white/70 dark:bg-white/5 border border-white/80 dark:border-white/10 text-slate-700 dark:text-cyan-100 hover:bg-white dark:hover:bg-cyan-900/30 transition-all shadow-sm group hover:scale-105 active:scale-95"
+            >
+              <ChevronLeft size={20} className="group-hover:-translate-x-0.5 transition-transform" />
+            </button>
+            
+            <div className="flex flex-col items-center justify-center relative z-10">
+               <span className="font-display font-black text-[17px] tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-cyan-500 dark:from-cyan-300 dark:to-blue-300 flex items-center gap-2 drop-shadow-sm">
+                 {serviceId === 'Photo' && <ImageIcon size={18} className="text-cyan-500" />}
+                 {serviceId === 'Xerox' && <FileText size={18} className="text-blue-500" />}
+                 {serviceId === 'Adhar' && <User size={18} className="text-yellow-500" />}
+                 {serviceId === 'Projects' && <GraduationCap size={18} className="text-cyan-500" />}
+                 {serviceId === 'Recharge' && <Zap size={18} className="text-yellow-400" />}
+                 {!['Photo', 'Xerox', 'Adhar', 'Projects', 'Recharge'].includes(serviceId) && <Star size={18} className="text-cyan-400" />}
+                 {serviceId.toUpperCase()}
+               </span>
+               {/* Animated Glowing Underline */}
+               <div className="relative h-[2px] w-16 mt-1 overflow-hidden rounded-full">
+                  <div className="absolute inset-0 bg-slate-200 dark:bg-white/10" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-cyan-400 via-yellow-400 to-blue-400 animate-[shimmer_2s_infinite_linear]" />
+               </div>
+            </div>
+            
+            <div className="w-10"></div>
+         </motion.div>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-5 custom-scroll">
+      <div className="flex-1 overflow-y-auto px-5 pb-5 custom-scroll z-10 relative">
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
               {renderContent()}
           </motion.div>

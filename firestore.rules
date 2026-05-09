@@ -1,0 +1,109 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    
+    // Primitives
+    function isValidId(id) { 
+        return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isAdmin() { 
+        return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) 
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Validation
+    function isValidUser(data, id) {
+      return data.keys().hasOnly(['userId', 'name', 'phone', 'email', 'role', 'createdAt', 'updatedAt']) &&
+             data.userId == id &&
+             (data.name is string || !('name' in data)) &&
+             (data.phone is string || !('phone' in data)) &&
+             (data.email is string || !('email' in data)) &&
+             (data.role == 'user' || data.role == 'admin') &&
+             data.createdAt is number &&
+             data.updatedAt is number;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasOnly(['orderId', 'userId', 'orderType', 'items', 'totalAmount', 'status', 'paymentStatus', 'createdAt', 'updatedAt']) &&
+             data.orderId is string &&
+             data.userId is string &&
+             data.orderType is string && data.orderType.size() <= 100 &&
+             data.items is list && data.items.size() <= 100 &&
+             data.totalAmount is number &&
+             (data.status in ["pending", "processing", "ready", "out_for_delivery", "delivered", "rejected"]) &&
+             (data.paymentStatus in ["pending", "paid", "failed"]) &&
+             data.createdAt is number &&
+             data.updatedAt is number;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasOnly(['title', 'content', 'authorId', 'createdAt', 'updatedAt']) &&
+             data.title is string && data.title.size() <= 200 &&
+             data.content is string && data.content.size() <= 5000 &&
+             data.authorId is string &&
+             data.createdAt is number &&
+             data.updatedAt is number;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isSignedIn() && isOwner(userId) && isValidId(userId) && isValidUser(incoming(), userId) &&
+                    incoming().createdAt == request.time.toMillis() &&
+                    incoming().updatedAt == request.time.toMillis() &&
+                    (incoming().role == 'user' || (incoming().role == 'admin' && request.auth.token.email == 'rehan2khan002@gmail.com'));
+      // Only users can change their name/phone, not role. Admin can't be created unless email matches.
+      allow update: if (isOwner(userId) && isValidUser(incoming(), userId) && 
+                       incoming().userId == existing().userId && 
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt == request.time.toMillis() &&
+                       incoming().role == existing().role) || 
+                       (isAdmin() && isValidUser(incoming(), userId) && 
+                       incoming().userId == existing().userId && 
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt == request.time.toMillis());
+    }
+
+    match /orders/{orderId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(orderId) && isValidOrder(incoming()) &&
+                    incoming().userId == request.auth.uid &&
+                    incoming().createdAt == request.time.toMillis() &&
+                    incoming().updatedAt == request.time.toMillis() &&
+                    incoming().status == 'pending' &&
+                    incoming().paymentStatus == 'pending' &&
+                    exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      allow update: if isSignedIn() && isValidOrder(incoming()) && 
+                    incoming().orderId == existing().orderId &&
+                    incoming().userId == existing().userId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().updatedAt == request.time.toMillis() &&
+                    ((isOwner(existing().userId) && 
+                      incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'updatedAt'])) ||
+                     isAdmin());
+    }
+
+    match /announcements/{announcementId} {
+      allow read: if true;
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming()) &&
+                    incoming().authorId == request.auth.uid &&
+                    incoming().createdAt == request.time.toMillis() &&
+                    incoming().updatedAt == request.time.toMillis();
+      allow update: if isAdmin() && isValidAnnouncement(incoming()) &&
+                    incoming().authorId == existing().authorId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().updatedAt == request.time.toMillis();
+      allow delete: if isAdmin();
+    }
+  }
+}

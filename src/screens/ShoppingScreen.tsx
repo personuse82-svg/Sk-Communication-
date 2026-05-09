@@ -1,7 +1,10 @@
 import { useState } from 'react';
-import { Screen } from '../App';
+import { ScreenProps, Screen } from '../App';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronLeft, ShoppingCart, Plus, Minus, CheckCircle, PackageSearch } from 'lucide-react';
+import { useAuth } from '../AuthContext';
+import { submitOrder } from '../firebaseUtils';
+import { processRazorpayPayment } from '../paymentUtils';
 
 const PRODUCTS = [
   { id: 1, name: "Premium Pen SET", price: 150, image: "🖊️", tag: "Stationery" },
@@ -17,11 +20,13 @@ const PRODUCTS = [
 const LOCATIONS = ["Magrahat", "Mahitalab", "Bakipur", "Bilandapur", "Dhanpota", "Mamudpur"];
 
 export default function ShoppingScreen({ navigateTo, theme, toggleTheme }: ScreenProps & { key?: string }) {
+  const { user } = useAuth();
   const [cart, setCart] = useState<{ id: number; qty: number }[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [deliveryMode, setDeliveryMode] = useState<'Pickup' | 'Delivery'>('Pickup');
   const [selectedLocation, setSelectedLocation] = useState(LOCATIONS[0]);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const getQty = (id: number) => cart.find(i => i.id === id)?.qty || 0;
 
@@ -43,32 +48,101 @@ export default function ShoppingScreen({ navigateTo, theme, toggleTheme }: Scree
   const deliveryCharge = deliveryMode === 'Delivery' ? 40 : 0;
   const total = subTotal + deliveryCharge;
 
-  const handleOrder = () => {
-    setShowSuccess(true);
-    setTimeout(() => {
-      setShowSuccess(false);
-      setCart([]);
-      setIsCartOpen(false);
-    }, 3000);
+  const handleOrder = async () => {
+    if (!user) {
+        navigateTo('Login');
+        return;
+    }
+    
+    setLoading(true);
+    const orderItems = cart.map(item => {
+        const prod = PRODUCTS.find(p => p.id === item.id);
+        return {
+            id: item.id,
+            name: prod?.name,
+            price: prod?.price,
+            qty: item.qty
+        };
+    });
+
+    await processRazorpayPayment(
+        total, 
+        user, 
+        async (paymentInfo) => {
+            try {
+                await submitOrder(user, {
+                    orderType: 'Shopping',
+                    totalAmount: total,
+                    items: orderItems,
+                    details: {
+                        deliveryMode,
+                        location: deliveryMode === 'Delivery' ? selectedLocation : 'Pickup from store',
+                        subTotal,
+                        deliveryCharge
+                    },
+                    paymentId: paymentInfo.razorpay_payment_id || paymentInfo.paymentId
+                });
+                
+                setShowSuccess(true);
+                setTimeout(() => {
+                  setShowSuccess(false);
+                  setCart([]);
+                  setIsCartOpen(false);
+                  navigateTo('Dashboard');
+                }, 3000);
+            } catch (e) {
+                alert('Failed to place order after payment.');
+            } finally {
+                setLoading(false);
+            }
+        },
+        (err) => {
+            alert('Payment failed');
+            setLoading(false);
+        }
+    );
   };
 
   return (
     <div className="h-full w-full flex flex-col relative pb-24 text-slate-800 dark:text-white overflow-hidden">
       
-      {/* Header */}
-      <header className="px-4 py-4 flex items-center justify-between glass-panel z-10 border-b border-slate-200 dark:border-white/5 shadow-sm dark:shadow-md">
-        <button onClick={() => navigateTo('Dashboard')} className="p-2 -ml-2 text-slate-600 dark:text-white/80 hover:text-slate-900 dark:hover:text-white">
-          <ChevronLeft size={24} />
-        </button>
-        <span className="font-display font-medium text-lg tracking-wider text-glow-sm">SHOPPING</span>
-        <button onClick={() => setIsCartOpen(true)} className="relative p-2 text-slate-800 dark:text-white hover:text-blue-500 dark:hover:text-yellow-400 transition-colors">
-          <ShoppingCart size={24} />
-          {totalItems > 0 && (
-            <span className="absolute top-0 right-0 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center text-[10px] font-bold shadow-[0_0_8px_red]">
-              {totalItems}
-            </span>
-          )}
-        </button>
+      {/* Premium Header */}
+      <header className="relative z-20 px-5 py-4 w-full">
+         <motion.div 
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex items-center justify-between glass-panel px-3 py-3 rounded-2xl border border-white/60 dark:border-white/10 shadow-[0_8px_32px_rgba(0,255,255,0.05)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)] relative overflow-hidden bg-gradient-to-br from-white/95 to-white/60 dark:from-[#0a1128]/90 dark:to-[#050505]/60"
+         >
+            {/* Soft background glow */}
+            <div className="absolute inset-0 bg-gradient-to-r from-cyan-400/10 via-yellow-300/5 to-blue-400/10 dark:from-cyan-500/10 dark:via-yellow-500/5 dark:to-blue-500/10 animate-[shimmer_4s_infinite_linear]" />
+            
+            <button 
+                onClick={() => navigateTo('Dashboard')} 
+                className="relative z-10 w-10 h-10 flex items-center justify-center rounded-xl bg-white/70 dark:bg-white/5 border border-white/80 dark:border-white/10 text-slate-700 dark:text-cyan-100 hover:bg-white dark:hover:bg-cyan-900/30 transition-all shadow-sm group hover:scale-105 active:scale-95"
+            >
+              <ChevronLeft size={20} className="group-hover:-translate-x-0.5 transition-transform" />
+            </button>
+            
+            <div className="flex flex-col items-center justify-center relative z-10">
+               <span className="font-display font-black text-[17px] tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-cyan-500 dark:from-cyan-300 dark:to-blue-300 flex items-center gap-2 drop-shadow-sm">
+                 <PackageSearch size={18} className="text-cyan-500" />
+                 SHOPPING
+               </span>
+               <div className="relative h-[2px] w-16 mt-1 overflow-hidden rounded-full">
+                  <div className="absolute inset-0 bg-slate-200 dark:bg-white/10" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-cyan-400 via-yellow-400 to-blue-400 animate-[shimmer_2s_infinite_linear]" />
+               </div>
+            </div>
+            
+            <button onClick={() => setIsCartOpen(true)} className="relative z-10 w-10 h-10 flex items-center justify-center rounded-xl bg-white/70 dark:bg-white/5 border border-white/80 dark:border-white/10 text-slate-800 dark:text-cyan-100 hover:bg-white dark:hover:bg-cyan-900/30 transition-all shadow-sm group hover:scale-105 active:scale-95">
+              <ShoppingCart size={20} className="group-hover:text-cyan-500 transition-colors" />
+              {totalItems > 0 && (
+                <span className="absolute -top-1 -right-1 w-5 h-5 bg-gradient-to-br from-cyan-400 to-blue-600 shadow-[0_2px_8px_rgba(0,200,255,0.5)] rounded-full flex items-center justify-center text-[10px] font-bold text-white border border-white/20">
+                  {totalItems}
+                </span>
+              )}
+            </button>
+         </motion.div>
       </header>
 
       {/* Product List */}
@@ -186,10 +260,11 @@ export default function ShoppingScreen({ navigateTo, theme, toggleTheme }: Scree
                     </div>
 
                     <button 
+                      disabled={loading}
                       onClick={handleOrder}
-                      className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 to-blue-400 font-bold text-white shadow-[0_0_20px_rgba(0,229,255,0.3)] active:scale-95 transition-all outline-none"
+                      className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 to-blue-400 font-bold text-white shadow-[0_0_20px_rgba(0,229,255,0.3)] active:scale-95 transition-all outline-none disabled:opacity-50"
                     >
-                      PLACE ORDER
+                      {loading ? 'PROCESSING...' : 'PLACE ORDER'}
                     </button>
                   </div>
                 </>

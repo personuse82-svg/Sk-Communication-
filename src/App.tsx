@@ -9,7 +9,10 @@ import ServiceScreen from './screens/ServiceScreen';
 import BottomNav from './components/BottomNav';
 import LoginScreen from './screens/LoginScreen';
 
-export type Screen = 'Intro' | 'Dashboard' | 'Shopping' | 'WaterJar' | 'Funding' | 'Service' | 'Login' | 'Cart';
+import ProfileScreen from './screens/ProfileScreen';
+import AdminScreen from './screens/AdminScreen';
+
+export type Screen = 'Intro' | 'Dashboard' | 'Shopping' | 'WaterJar' | 'Funding' | 'Service' | 'Login' | 'Cart' | 'Profile' | 'Admin';
 
 export type ScreenProps = {
   navigateTo: (s: Screen, sid?: string) => void;
@@ -76,6 +79,10 @@ export default function App() {
         )}
 
         {currentScreen === 'Login' && <LoginScreen key="login" {...screenProps} />}
+
+        {currentScreen === 'Profile' && <ProfileScreen key="profile" {...screenProps} />}
+
+        {currentScreen === 'Admin' && <AdminScreen key="admin" {...screenProps} />}
 
       </AnimatePresence>
 

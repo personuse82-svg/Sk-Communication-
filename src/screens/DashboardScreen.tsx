@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { ScreenProps, Screen } from '../App';
 import { motion, AnimatePresence } from 'motion/react';
 import { Bell, User, ShoppingCart, CreditCard, Droplets, Zap, Printer, Plane, GraduationCap, Flame, Building, Camera, FileText, Sun, Moon, ArrowRight, ShieldCheck, MapPin, Star, BookOpen, Scissors, PenTool, Pencil, Gift, Coffee, CircleDashed, Briefcase, Backpack } from 'lucide-react';
+import { useAuth } from '../AuthContext';
 
 const SHOPPING_ICONS = [
   { icon: BookOpen, label: 'Khata', labelBN: 'খাতা' },
@@ -45,6 +46,7 @@ const ANNOUNCEMENTS = {
 };
 
 export default function DashboardScreen({ navigateTo, theme, toggleTheme }: ScreenProps & { key?: string }) {
+  const { user, profile } = useAuth();
   const [announcementIdx, setAnnouncementIdx] = useState(0);
   const [isOrbiting, setIsOrbiting] = useState(true);
   const [shoppingIconIdx, setShoppingIconIdx] = useState(0);
@@ -71,11 +73,37 @@ export default function DashboardScreen({ navigateTo, theme, toggleTheme }: Scre
       exit={{ opacity: 0, scale: 1.05 }}
       className="absolute inset-0 flex flex-col pt-safe bg-slate-50 dark:bg-[#050505]"
     >
-      {/* Background Ambience */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden flex items-center justify-center">
-        <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-red-500/10 dark:bg-red-900/20 rounded-full blur-[120px] animate-[pulse_6s_ease-in-out_infinite]" />
-        <div className="absolute bottom-0 right-1/4 w-[400px] h-[400px] bg-blue-500/10 dark:bg-blue-900/20 rounded-full blur-[100px] animate-[pulse_8s_ease-in-out_infinite]" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.05)_0%,rgba(0,0,0,0)_80%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.02)_0%,rgba(0,0,0,0)_80%)] mix-blend-overlay" />
+      {/* Light Premium Background */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden z-0 bg-[#e6f2ff] dark:bg-[#07090f] transition-colors duration-500">
+        
+        {/* Soft Background Gradient Base */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#b3e0ff] via-[#e6f2ff] to-[#f8f9fa] dark:from-[#0a1128] dark:via-[#050505] dark:to-[#050505]" />
+        
+        {/* Soft Sunlight & Corner Glows */}
+        <div className="absolute top-[-10%] right-[-10%] w-[60vw] max-w-[600px] h-[60vw] max-h-[600px] bg-[radial-gradient(ellipse_at_center,rgba(255,245,210,0.9)_0%,rgba(255,255,255,0)_70%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(50,80,150,0.3)_0%,rgba(0,0,0,0)_70%)] rounded-full animate-[pulse_8s_ease-in-out_infinite_alternate]" />
+        
+        <div className="absolute top-[20%] left-[-10%] w-[50vw] max-w-[500px] h-[50vw] max-h-[500px] bg-[radial-gradient(ellipse_at_center,rgba(230,245,255,1)_0%,rgba(255,255,255,0)_70%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(30,50,100,0.4)_0%,rgba(0,0,0,0)_70%)] rounded-full animate-[pulse_12s_ease-in-out_infinite_alternate]" style={{ animationDelay: '-4s' }} />
+
+        <div className="absolute bottom-[-10%] right-[10%] w-[40vw] max-w-[400px] h-[40vw] max-h-[400px] bg-[radial-gradient(ellipse_at_center,rgba(200,230,255,0.7)_0%,rgba(255,255,255,0)_70%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(30,60,120,0.3)_0%,rgba(0,0,0,0)_70%)] rounded-full animate-[pulse_10s_ease-in-out_infinite_alternate]" style={{ animationDelay: '-7s' }} />
+
+        {/* Sharp Falling Light Lines System */}
+        <div className="absolute inset-0 z-0 overflow-hidden">
+           {/* White Light Beams */}
+           <div className="absolute top-0 w-[2px] h-[40vh] left-[15%] bg-gradient-to-b from-transparent via-white to-transparent shadow-[0_0_12px_3px_rgba(255,255,255,1)] animate-[beam-fall_6s_linear_infinite]" />
+           <div className="absolute top-0 w-[4px] h-[60vh] left-[85%] bg-gradient-to-b from-transparent via-white to-transparent shadow-[0_0_15px_4px_rgba(255,255,255,1)] animate-[beam-fall_10s_linear_infinite]" style={{ animationDelay: '-7s' }} />
+           <div className="absolute top-0 w-[3px] h-[35vh] left-[55%] bg-gradient-to-b from-transparent via-white to-transparent shadow-[0_0_10px_2px_rgba(255,255,255,1)] animate-[beam-fall_9s_linear_infinite]" style={{ animationDelay: '-6s' }} />
+           <div className="absolute top-0 w-[1.5px] h-[50vh] left-[5%] bg-gradient-to-b from-transparent via-white to-transparent shadow-[0_0_8px_2px_rgba(255,255,255,0.9)] animate-[beam-fall_12s_linear_infinite]" style={{ animationDelay: '-9s' }} />
+
+           {/* Soft Blue Light Beams */}
+           <div className="absolute top-0 w-[3px] h-[45vh] left-[35%] bg-gradient-to-b from-transparent via-[#87cefa] to-transparent shadow-[0_0_15px_3px_rgba(135,206,250,0.9)] animate-[beam-fall_8s_linear_infinite]" style={{ animationDelay: '-2s' }} />
+           <div className="absolute top-0 w-[2px] h-[30vh] left-[25%] bg-gradient-to-b from-transparent via-[#87cefa] to-transparent shadow-[0_0_10px_2px_rgba(135,206,250,0.8)] animate-[beam-fall_7s_linear_infinite]" style={{ animationDelay: '-1s' }} />
+           <div className="absolute top-0 w-[4px] h-[55vh] left-[95%] bg-gradient-to-b from-transparent via-[#add8e6] to-transparent shadow-[0_0_15px_4px_rgba(173,216,230,0.8)] animate-[beam-fall_14s_linear_infinite]" style={{ animationDelay: '-11s' }} />
+
+           {/* Light Golden Sunlight Beams */}
+           <div className="absolute top-0 w-[2.5px] h-[35vh] left-[65%] bg-gradient-to-b from-transparent via-[#fffacd] to-transparent shadow-[0_0_12px_2px_rgba(255,250,205,0.9)] animate-[beam-fall_5s_linear_infinite]" style={{ animationDelay: '-4s' }} />
+           <div className="absolute top-0 w-[2px] h-[45vh] left-[75%] bg-gradient-to-b from-transparent via-[#fff5ee] to-transparent shadow-[0_0_10px_2px_rgba(255,245,238,0.9)] animate-[beam-fall_11s_linear_infinite]" style={{ animationDelay: '-3s' }} />
+           <div className="absolute top-0 w-[3px] h-[25vh] left-[45%] bg-gradient-to-b from-transparent via-[#ffffe0] to-transparent shadow-[0_0_15px_3px_rgba(255,255,224,0.8)] animate-[beam-fall_6.5s_linear_infinite]" style={{ animationDelay: '-8s' }} />
+        </div>
       </div>
 
       {/* Header */}
@@ -112,16 +140,16 @@ export default function DashboardScreen({ navigateTo, theme, toggleTheme }: Scre
             {language === 'EN' ? 'EN' : 'বাং'}
           </button>
           <button 
-            onClick={() => navigateTo('Login')}
-            className="w-10 h-10 rounded-full border border-red-200 dark:border-red-500/50 bg-gradient-to-r from-red-500 to-red-600 flex items-center justify-center text-white shadow-[0_0_15px_rgba(239,68,68,0.4)] hover:scale-105 active:scale-95 transition-all"
+            onClick={() => user ? navigateTo('Profile') : navigateTo('Login')}
+            className={`w-10 h-10 rounded-full border flex items-center justify-center text-white shadow-[0_0_15px_rgba(239,68,68,0.4)] hover:scale-105 active:scale-95 transition-all ${user ? 'border-cyan-200 dark:border-cyan-500/50 bg-gradient-to-r from-cyan-500 to-blue-600' : 'border-red-200 dark:border-red-500/50 bg-gradient-to-r from-red-500 to-red-600'}`}
           >
-             <User size={18} />
+             {user ? <span className="font-bold text-sm uppercase">{profile?.name?.charAt(0) || user.email?.charAt(0) || 'U'}</span> : <User size={18} />}
           </button>
         </div>
       </header>
 
       {/* Main Scroller */}
-      <div className="flex-1 overflow-y-auto custom-scroll relative w-full pb-28">
+      <div className="flex-1 overflow-y-auto custom-scroll relative z-10 w-full pb-28">
           
         {/* Announcement Slider */}
         <div className="mx-4 mt-4 glass-panel rounded-xl p-3 border border-red-500/20 relative overflow-hidden flex items-center gap-3 z-10 shadow-sm">
@@ -240,9 +268,33 @@ export default function DashboardScreen({ navigateTo, theme, toggleTheme }: Scre
             
            {/* Highlight Banner: Water Jar */}
            <section 
-              className="relative overflow-hidden bg-gradient-to-r from-blue-600 to-sky-500 rounded-2xl p-5 text-white shadow-[0_10px_30px_rgba(59,130,246,0.3)]"
+              className="relative overflow-hidden bg-[linear-gradient(135deg,#0e5ca8,#00a2e8)] rounded-2xl p-5 text-white shadow-[0_10px_30px_rgba(59,130,246,0.3)]"
            >
-              <div className="absolute right-0 top-0 opacity-20 transform translate-x-4 -translate-y-4">
+              {/* Water Liquid Wave Animation */}
+              <div className="absolute inset-0 z-0 opacity-40 mix-blend-overlay pointer-events-none overflow-hidden">
+                  <div className="absolute top-[40%] left-[-50%] w-[200%] h-[200%] bg-white/40 animate-[liquid-wave_10s_linear_infinite]" />
+                  <div className="absolute top-[45%] left-[-50%] w-[200%] h-[200%] bg-[#8ce4ff]/50 animate-[liquid-wave_15s_linear_infinite_reverse]" />
+              </div>
+              
+              {/* Floating Bubbles */}
+              <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+                  {[...Array(6)].map((_, i) => (
+                      <div 
+                          key={`bubble-${i}`}
+                          className="absolute rounded-full border border-white/40 bg-white/10"
+                          style={{
+                              width: `${Math.random() * 20 + 5}px`,
+                              height: `${Math.random() * 20 + 5}px`,
+                              left: `${Math.random() * 100}%`,
+                              bottom: '-20px',
+                              animation: `bubble-rise ${Math.random() * 4 + 4}s ease-in infinite`,
+                              animationDelay: `${Math.random() * 2}s`
+                          }}
+                      />
+                  ))}
+              </div>
+
+              <div className="absolute right-0 top-0 opacity-10 transform translate-x-4 -translate-y-4">
                   <Droplets size={100} />
               </div>
               <div className="relative z-10 flex flex-col gap-2">
@@ -269,30 +321,38 @@ export default function DashboardScreen({ navigateTo, theme, toggleTheme }: Scre
                  <Star size={16} className="text-yellow-500" /> {language === 'EN' ? 'Hot Services' : 'জনপ্রিয় পরিষেবা'}
               </h2>
               <div className="grid grid-cols-2 gap-3">
-                 <button onClick={() => navigateTo('Service', 'Recharge')} className="glass-panel p-4 rounded-2xl flex flex-col items-start gap-3 border-transparent hover:border-blue-400 dark:hover:border-blue-500 transition-colors group text-left shadow-sm dark:shadow-md">
-                     <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform">
+                 <button onClick={() => navigateTo('Service', 'Recharge')} className="glass-panel p-4 rounded-2xl flex flex-col items-start gap-3 border border-white/30 dark:border-white/10 hover:border-blue-400 transition-colors group text-left shadow-[0_4px_15px_rgba(0,0,0,0.02)] relative overflow-hidden">
+                     {/* Soft Colorful Background Gradient */}
+                     <div className="absolute inset-0 bg-gradient-to-br from-[#e0f7fa]/80 via-white/50 to-[#e8eaf6]/80 dark:from-[#0a192f] dark:via-transparent dark:to-[#1a1025] -z-10" />
+                     
+                     <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-indigo-500 shadow-[0_4px_10px_rgba(59,130,246,0.5)] flex items-center justify-center text-white group-hover:scale-110 transition-transform relative z-0">
                          <Zap size={20} />
                      </div>
-                     <div>
+                     <div className="relative z-0">
                          <h4 className="font-bold text-slate-800 dark:text-white text-sm">{language === 'EN' ? 'Instant Recharge' : 'মোবাইল রিচার্জ'}</h4>
-                         <p className="text-[10px] text-slate-500 dark:text-white/50 uppercase mt-0.5">Mobile & DTH</p>
+                         <p className="text-[10px] text-slate-500 dark:text-white/60 uppercase mt-0.5">Mobile & DTH</p>
                      </div>
                  </button>
-                 <button onClick={() => navigateTo('Service', 'Xerox')} className="glass-panel p-4 rounded-2xl flex flex-col items-start gap-3 border-transparent hover:border-purple-400 dark:hover:border-purple-500 transition-colors group text-left shadow-sm dark:shadow-md">
-                     <div className="w-10 h-10 rounded-full bg-purple-100 dark:bg-purple-500/20 flex items-center justify-center text-purple-600 dark:text-purple-400 group-hover:scale-110 transition-transform">
+                 <button onClick={() => navigateTo('Service', 'Xerox')} className="glass-panel p-4 rounded-2xl flex flex-col items-start gap-3 border border-white/30 dark:border-white/10 hover:border-purple-400 transition-colors group text-left shadow-[0_4px_15px_rgba(0,0,0,0.02)] relative overflow-hidden">
+                     {/* Soft Colorful Background Gradient */}
+                     <div className="absolute inset-0 bg-gradient-to-br from-[#f3e5f5]/80 via-white/50 to-[#fce4ec]/80 dark:from-[#2a1025] dark:via-transparent dark:to-[#2a101b] -z-10" />
+                     
+                     <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-400 to-pink-500 shadow-[0_4px_10px_rgba(236,72,153,0.4)] flex items-center justify-center text-white group-hover:scale-110 transition-transform relative z-0">
                          <Printer size={20} />
                      </div>
-                     <div>
+                     <div className="relative z-0">
                          <h4 className="font-bold text-slate-800 dark:text-white text-sm">{language === 'EN' ? 'Print & Xerox' : 'জেরক্স ও প্রিন্ট'}</h4>
-                         <p className="text-[10px] text-slate-500 dark:text-white/50 uppercase mt-0.5">Color & B/W</p>
+                         <p className="text-[10px] text-slate-500 dark:text-white/60 uppercase mt-0.5">Color & B/W</p>
                      </div>
                  </button>
               </div>
            </section>
 
            {/* Savings Banner */}
-           <section className="glass-panel p-5 rounded-2xl border-l-4 border-l-green-500 border-t-0 border-r-0 border-b-0 shadow-sm dark:shadow-md">
-              <div className="flex items-center justify-between mb-2">
+           <section className="glass-panel p-5 rounded-2xl border border-white/30 dark:border-white/10 shadow-[0_4px_20px_rgba(34,197,94,0.1)] dark:shadow-md relative overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-r from-[#e8f5e9]/90 to-[#e0f2f1]/90 dark:from-[#0d2a1b]/80 dark:to-[#0f2425]/80 -z-10" />
+              
+              <div className="flex items-center justify-between mb-2 relative z-0">
                  <h3 className="font-display font-bold text-lg text-slate-800 dark:text-white flex items-center gap-2">
                     <ShieldCheck className="text-green-500" /> Trust Savings Plan
                  </h3>
